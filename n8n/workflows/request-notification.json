@@ -1,0 +1,655 @@
+{
+  "id": "LendLoopNotify001",
+  "name": "LendLoop - Request notification",
+  "nodes": [
+    {
+      "id": "5bcffb76-ddc1-4dc9-ad88-e0716a9f03ac",
+      "name": "Loan event from Convex",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "webhookId": "06188762-e405-4bb9-a8d7-490b17010e1c",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-loan-event",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "67183415-0b1e-454c-a4fb-14d66beb084e",
+      "name": "HMAC of raw body",
+      "position": [
+        220,
+        0
+      ],
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "parameters": {
+        "action": "hmac",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "type": "SHA256",
+        "dataPropertyName": "expectedSignature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "LendLoopCredIn01",
+          "name": "LendLoop: Convex to n8n signing secret"
+        }
+      }
+    },
+    {
+      "id": "875d2d1c-37c7-482c-a9d8-ca5fa739bd38",
+      "name": "Signature valid and fresh?",
+      "position": [
+        440,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b3ed2cf3-13e7-4460-a5c3-c50622143ff3",
+              "leftValue": "={{ $json.headers['x-lendloop-signature'] }}",
+              "rightValue": "={{ 'sha256=' + $json.expectedSignature }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "67a4c84c-b837-4800-a285-d9c9e6f6d6c0",
+              "leftValue": "={{ Math.abs(Date.now() / 1000 - $json.body.sentAt) <= 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a2cd32ca-638a-4208-ada2-bab190273b8a",
+      "name": "Reject (401)",
+      "position": [
+        660,
+        180
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"error\": \"unauthorized\", \"message\": \"The signature is missing, wrong or too old.\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"error\": \"invalid_event\", \"message\": \"The event is not one this workflow knows, or a field is missing.\" }",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "77b5abaf-be57-50a1-8460-290818812ffb",
+      "name": "Reject (400)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cf58517f-1bad-5656-b0a3-b8412e281bc0",
+              "leftValue": "={{ ['request.created', 'request.approved', 'request.declined', 'request.cancelled', 'loan.returned'].includes($json.body.event) && [$json.body.eventId, $json.body.deliveryId, $json.body.recipient?.email, $json.body.recipient?.name, $json.body.actorName, $json.body.loan?.toolName, $json.body.loan?.startDate, $json.body.loan?.endDate].every((value) => typeof value === 'string' && value !== '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "24061903-f3eb-5fd8-8779-bb082ebf2684",
+      "name": "Known event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        -20
+      ]
+    },
+    {
+      "id": "d5820f81-954a-4667-a2be-a2af765dd7c0",
+      "name": "Accept (200)",
+      "position": [
+        880,
+        -20
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": true }",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "b3d7910f-5142-4edf-a93c-0012076120d5",
+      "name": "Skip events already handled",
+      "position": [
+        1100,
+        -20
+      ],
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.body.deliveryId }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "e74c11d6-4281-4b5d-a71c-0d829feb38d9",
+      "name": "Compose message",
+      "position": [
+        1320,
+        -20
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "31efd806-e10f-42de-a4c8-acd0556c9f6a",
+              "name": "eventId",
+              "value": "={{ $json.body.eventId }}",
+              "type": "string"
+            },
+            {
+              "id": "d739856a-b431-4628-a72c-00d48f3453d8",
+              "name": "to",
+              "value": "={{ $json.body.recipient.email }}",
+              "type": "string"
+            },
+            {
+              "id": "556f5114-d6f2-45d5-a5cb-ae6714a99131",
+              "name": "subject",
+              "value": "={{ ({ 'request.created': 'New request for your ' + $json.body.loan.toolName, 'request.approved': 'Your request for the ' + $json.body.loan.toolName + ' was approved', 'request.declined': 'Your request for the ' + $json.body.loan.toolName + ' was declined', 'request.cancelled': 'A request for your ' + $json.body.loan.toolName + ' was cancelled', 'loan.returned': 'Return confirmed: ' + $json.body.loan.toolName })[$json.body.event] }}",
+              "type": "string"
+            },
+            {
+              "id": "2eb1fcbe-e57c-428d-ad60-e69b0c8b5e4b",
+              "name": "text",
+              "value": "={{ 'Hi ' + $json.body.recipient.name + ',\\n\\n' + ({ 'request.created': $json.body.actorName + ' would like to borrow your ' + $json.body.loan.toolName + ' from ' + $json.body.loan.startDate + ' to ' + $json.body.loan.endDate + '. Open LendLoop to approve or decline.', 'request.approved': $json.body.actorName + ' approved your request for the ' + $json.body.loan.toolName + ' (' + $json.body.loan.startDate + ' to ' + $json.body.loan.endDate + ').', 'request.declined': $json.body.actorName + ' declined your request for the ' + $json.body.loan.toolName + '.', 'request.cancelled': $json.body.actorName + ' cancelled the request for your ' + $json.body.loan.toolName + '.', 'loan.returned': $json.body.actorName + ' confirmed that the ' + $json.body.loan.toolName + ' is back. Thank you.' })[$json.body.event] + '\\n\\nLendLoop' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "455e97ac-5bfc-4013-ae45-f5a9384a6fb3",
+      "name": "Config",
+      "position": [
+        1540,
+        -20
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91ec91ff-1f7b-483e-ab9b-51d047338053",
+              "name": "convexSiteUrl",
+              "value": "https://YOUR-DEPLOYMENT.convex.site",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "9f35cc40-cb34-40cd-af98-793462435c07",
+      "name": "Notify recipient",
+      "position": [
+        1760,
+        -20
+      ],
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "emailFormat": "text",
+        "options": {
+          "appendAttribution": false
+        },
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "text": "={{ $json.text }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "LendLoopCredSmtp",
+          "name": "LendLoop SMTP"
+        }
+      }
+    },
+    {
+      "id": "b6d85f13-39f4-4e93-aec9-40485aec27e0",
+      "name": "Status: sent",
+      "position": [
+        1980,
+        -120
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ca273c57-dbc2-4e89-a28b-21cc900911f6",
+              "name": "status",
+              "value": "sent",
+              "type": "string"
+            },
+            {
+              "id": "00ab24af-c6a1-41d1-a985-e3d512cae30b",
+              "name": "timestamp",
+              "value": "={{ Math.floor(Date.now() / 1000).toString() }}",
+              "type": "string"
+            },
+            {
+              "id": "14fd8cb6-d190-40fa-afbc-fe40fdd53c59",
+              "name": "body",
+              "value": "={{ JSON.stringify({ eventId: $('Config').item.json.eventId, status: 'sent', channel: 'email' }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "9eaff35e-6b52-4b7e-af41-6c6f31dc62cd",
+      "name": "Status: failed",
+      "position": [
+        1980,
+        80
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e61800f4-8a99-492e-a168-ade3b197a9f7",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "a4a51957-79aa-4d64-ae37-cbe98dd65309",
+              "name": "timestamp",
+              "value": "={{ Math.floor(Date.now() / 1000).toString() }}",
+              "type": "string"
+            },
+            {
+              "id": "15294715-97e1-495b-a0ee-1d8df7902283",
+              "name": "body",
+              "value": "={{ JSON.stringify({ eventId: $('Config').item.json.eventId, status: 'failed', channel: 'email', detail: 'Email could not be sent after retries.' }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "85f949f9-2113-4cdf-a88e-c68ef141890c",
+      "name": "Sign status",
+      "position": [
+        2200,
+        -20
+      ],
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.timestamp + '.POST./n8n/notification-status.' + $json.body }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "LendLoopCredOut1",
+          "name": "LendLoop: n8n to Convex signing secret"
+        }
+      }
+    },
+    {
+      "id": "4fc8c41d-24e3-416e-aee3-438e288510e1",
+      "name": "Write status back to Convex",
+      "position": [
+        2420,
+        -20
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/notification-status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "=sha256={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "be1bfb9c-c5a0-453b-a85e-3c0fd8d7a6ed",
+      "name": "Did the notification fail?",
+      "position": [
+        2640,
+        -20
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e48f40ad-c56c-4831-a684-b188980f3f32",
+              "leftValue": "={{ $('Sign status').item.json.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d9e195d8-8f85-4536-a875-c4bc3a633126",
+      "name": "Fail the execution",
+      "position": [
+        2860,
+        -40
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorMessage": "A LendLoop notification could not be delivered. The failure was recorded on the loan."
+      }
+    }
+  ],
+  "connections": {
+    "Loan event from Convex": {
+      "main": [
+        [
+          {
+            "node": "HMAC of raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC of raw body": {
+      "main": [
+        [
+          {
+            "node": "Signature valid and fresh?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid and fresh?": {
+      "main": [
+        [
+          {
+            "node": "Known event?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept (200)": {
+      "main": [
+        [
+          {
+            "node": "Skip events already handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip events already handled": {
+      "main": [
+        [
+          {
+            "node": "Compose message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose message": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Notify recipient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify recipient": {
+      "main": [
+        [
+          {
+            "node": "Status: sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: sent": {
+      "main": [
+        [
+          {
+            "node": "Sign status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: failed": {
+      "main": [
+        [
+          {
+            "node": "Sign status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign status": {
+      "main": [
+        [
+          {
+            "node": "Write status back to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write status back to Convex": {
+      "main": [
+        [
+          {
+            "node": "Did the notification fail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the notification fail?": {
+      "main": [
+        [
+          {
+            "node": "Fail the execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known event?": {
+      "main": [
+        [
+          {
+            "node": "Accept (200)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject (400)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LendLoopErrors001",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Emails one person when a loan request is created, approved, declined or cancelled, or a tool is returned. Called by Convex with a signed webhook; reports the outcome back to Convex."
+}

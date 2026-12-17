@@ -1,0 +1,69 @@
+{
+  "id": "LendLoopErrors001",
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "id": "133ff8ad-e330-476a-af32-b0ee82fa0d51",
+      "name": "When a LendLoop workflow fails",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "ad1fe980-2b2d-479d-ae77-3f7e117bb774",
+      "name": "Alert the operator",
+      "position": [
+        220,
+        0
+      ],
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "toEmail": "ops@lendloop.local",
+        "subject": "=LendLoop automation failed: {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "={{ 'Workflow: ' + $json.workflow.name + '\\nNode: ' + ($json.execution.lastNodeExecuted || 'unknown') + '\\nError: ' + ($json.execution.error?.message || 'unknown') + '\\nExecution: ' + ($json.execution.url || $json.execution.id || 'n/a') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "LendLoopCredSmtp",
+          "name": "LendLoop SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When a LendLoop workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Alert the operator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Emails the operator when one of the other LendLoop workflows fails."
+}

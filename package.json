@@ -1,0 +1,45 @@
+{
+  "name": "lendloop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "dev:convex": "convex dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "eslint . --max-warnings=0",
+    "seed:admin": "node scripts/seed-admin.mjs"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^7.15.1",
+    "convex": "^1.51.2",
+    "next": "^16.5.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@convex-dev/eslint-plugin": "^6.0.1",
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "convex-test": "^0.0.76",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "description": "Neighborhood tool-lending board: Next.js, Clerk, Convex and n8n.",
+  "overrides": {
+    "@convex-dev/eslint-plugin": {
+      "@typescript-eslint/parser": "^8.76.0",
+      "@typescript-eslint/utils": "^8.76.0"
+    }
+  }
+}

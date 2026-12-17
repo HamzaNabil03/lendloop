@@ -1,0 +1,40 @@
+# Local automation stack for LendLoop: n8n plus a mail catcher.
+#   docker compose up -d        (run from this folder; see ../README.md)
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.14
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in n8n/.env}
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      TZ: ${GENERIC_TIMEZONE:-UTC}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      # Left at its secure default on purpose: workflows cannot read this
+      # container's environment. Secrets live in n8n credentials instead.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      # Failed runs are kept for debugging and hold recipient addresses, so
+      # they are deleted after a week. Successful runs are not saved at all.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+      # Holds credentials.json only while you import it (git-ignored).
+      - ./import:/import:ro
+    depends_on:
+      - mailpit
+
+  # Catches every email the workflows send. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  n8n_data:
