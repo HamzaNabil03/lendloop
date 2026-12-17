@@ -3,8 +3,9 @@ import { preloadQuery } from "convex/nextjs";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
-import { HowItWorks, ToolWall } from "@/components/Illustrations";
+import { HowItWorks, StageScenes } from "@/components/Illustrations";
 import { PreloadedPublicTools, PublicTools } from "@/components/PublicTools";
+import { StoryCanvas } from "@/components/story/StoryCanvas";
 import { api } from "@/convex/_generated/api";
 
 /** The tools are in the first HTML response, then stay live in the browser. */
@@ -21,8 +22,9 @@ async function AvailableTools() {
 export default function HomePage() {
   return (
     <>
-      <section className="hero">
-        <div>
+      {/* The stage stays in view while the text scrolls: see .story in globals.css. */}
+      <section className="story">
+        <div className="hero">
           <h1>Borrow what you need. Lend what you don’t.</h1>
           <p>
             LendLoop is the neighborhood’s shared tool shed. Find a tool, pick your
@@ -51,14 +53,23 @@ export default function HomePage() {
               </div>
             </Show>
           </Suspense>
+          <p className="see-tools">
+            <a href="#tools">See the tools near you</a>
+          </p>
         </div>
-        <ToolWall />
+        <div className="stage-track">
+          <div className="stage">
+            <StageScenes />
+            <StoryCanvas />
+          </div>
+        </div>
+        <div className="story-steps">
+          <h2>How it works</h2>
+          <HowItWorks />
+        </div>
       </section>
 
-      <h2>How it works</h2>
-      <HowItWorks />
-
-      <h2>Available in the neighborhood</h2>
+      <h2 id="tools">Available in the neighborhood</h2>
       <Suspense fallback={<p className="muted">Loading tools…</p>}>
         <AvailableTools />
       </Suspense>

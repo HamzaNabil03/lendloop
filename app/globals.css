@@ -51,9 +51,15 @@ a { color: var(--accent); }
 .header nav a { text-decoration: none; padding: 4px 0; }
 .header nav a[aria-current] { font-weight: 600; box-shadow: 0 2px 0 var(--accent); }
 
-.hero { padding: 36px 0 12px; display: grid; gap: 28px; align-items: center; }
-.tool-wall { display: block; width: 100%; max-width: 440px; height: auto; }
-@media (min-width: 760px) { .hero { grid-template-columns: 1fr 1fr; gap: 40px; } }
+.story { display: grid; column-gap: 40px; align-items: center; }
+.hero { padding: 36px 0 12px; }
+.see-tools { margin: 14px 0 0; }
+.stage-scene svg { display: block; width: 100%; height: auto; }
+.stage-scene + .stage-scene, .story-canvas { display: none; }
+@media (min-width: 760px) {
+  .story { grid-template-columns: 1fr 1fr; }
+  .story-steps { grid-column: 1 / -1; }
+}
 
 .steps {
   display: grid; gap: 24px; list-style: none; padding: 0; margin: 0;
@@ -63,6 +69,68 @@ a { color: var(--accent); }
 .steps h3 { font-size: 16px; margin: 12px 0 2px; }
 .steps p { color: var(--muted); margin: 0; }
 .hero p { font-size: 17px; color: var(--muted); }
+.hero .see-tools { font-size: 15px; }
+
+/*
+ * Scroll story: the stage is sticky and the steps pass by it. Without motion,
+ * scripts or enough height, the rules above apply: a plain page with pictures.
+ * Keep the queries in step with the ones in StoryCanvas.tsx.
+ */
+@media (prefers-reduced-motion: no-preference) and (min-height: 480px) and (scripting: enabled) {
+  body { overflow-x: clip; }
+  .stage { pointer-events: none; }
+  .stage-scene {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    opacity: 0; transition: opacity 0.4s;
+  }
+  .stage-scene + .stage-scene { display: grid; }
+  .stage-scene svg { width: min(440px, 88%); }
+  .story:not([data-step]) .stage-scene:nth-child(1),
+  .story[data-step="0"] .stage-scene:nth-child(1),
+  .story[data-step="1"] .stage-scene:nth-child(2),
+  .story[data-step="2"] .stage-scene:nth-child(3),
+  .story[data-step="3"] .stage-scene:nth-child(4) { opacity: 1; }
+  .story-canvas {
+    position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+    opacity: 0; transition: opacity 0.6s;
+  }
+  .story[data-mode="3d"] .story-canvas { opacity: 1; }
+  .story[data-mode="3d"] .stage-scene.stage-scene { opacity: 0; }
+
+  .story .steps { display: block; }
+  /* The padding keeps one step's text clear of the next one pushing it up. */
+  .story .steps > li { min-height: 90svh; padding-bottom: 24svh; }
+  .story .steps > li:last-child { min-height: 160svh; padding-bottom: 0; }
+  .story .steps > li > svg { display: none; }
+  .story .steps > li > div { position: sticky; top: calc(50svh - 50px); }
+  .story .steps h3 { font-size: 22px; margin: 0 0 4px; }
+  .story .steps p { font-size: 17px; }
+
+  /* Phones and upright tablets: the stage sits on top, the text passes under it. */
+  @media not ((min-width: 760px) and (min-aspect-ratio: 1/1)) {
+    .story { display: block; }
+    .stage-track { display: contents; }
+    .stage {
+      position: sticky; top: 0; z-index: 1; height: 58svh;
+      margin-inline: calc(50% - 50vw);
+      background: linear-gradient(var(--bg) 94%, transparent);
+    }
+    .story .steps > li { min-height: 75svh; padding-bottom: 12svh; }
+    .story .steps > li > div { top: calc(58svh + 40px); }
+  }
+
+  /* Wider: the stage fills the right side of the window, behind the text. */
+  @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+    .hero { min-height: calc(100svh - 110px); display: grid; align-content: center; }
+    .story-steps { grid-column: 1; }
+    .stage-track {
+      grid-area: 1 / 2 / span 2 / auto; align-self: stretch; z-index: -1;
+      margin: -94px calc(-1 * clamp(20px, (100vw - 920px) / 2, 300px)) 0 -60px;
+    }
+    .stage { position: sticky; top: 0; height: 100svh; }
+    .story-canvas { mask-image: linear-gradient(to right, transparent, #000 60px); }
+  }
+}
 
 button, .button {
   font: inherit; cursor: pointer; border-radius: var(--radius);

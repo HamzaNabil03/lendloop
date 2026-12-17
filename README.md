@@ -313,6 +313,7 @@ The tests cover: the public query's shape, sign-in requirement, every ownership 
 ```
 app/                    Next.js routes: / (public), /dashboard, /admin
 components/             Client components
+components/story/       The 3D scroll story on the landing page (three.js, loaded on demand)
 convex/
   schema.ts             Tables and indexes
   lib/auth.ts           requireUser / requireAdmin

@@ -194,14 +194,32 @@ const STEPS = [
   },
 ];
 
+/** What the stage shows before, or instead of, the 3D scene. */
+export function StageScenes() {
+  return (
+    <>
+      <div className="stage-scene">
+        <ToolWall />
+      </div>
+      {STEPS.map(({ scene, title }) => (
+        <div key={title} className="stage-scene">
+          {scene}
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function HowItWorks() {
   return (
     <ol className="steps">
       {STEPS.map(({ scene, title, text }) => (
         <li key={title}>
           {scene}
-          <h3>{title}</h3>
-          <p>{text}</p>
+          <div>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </div>
         </li>
       ))}
     </ol>
